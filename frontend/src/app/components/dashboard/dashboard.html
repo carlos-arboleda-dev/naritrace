@@ -1,0 +1,51 @@
+<div class="shell" [class.tema-dist]="grupo() === 'distribuidor'">
+  <aside class="menu">
+    <a class="marca" routerLink="/dashboard/resumen">
+      <span class="marca-logo"><nt-icon name="logo" [size]="18" /></span>
+      <span class="marca-nombre">NariTrace</span>
+    </a>
+
+    <div class="espacio">
+      <span class="etiqueta">ESPACIO DE TRABAJO</span>
+      <strong>{{ espacio().titulo }}</strong>
+      @if (espacio().sub) { <small>{{ espacio().sub }}</small> }
+      @if (grupo() === 'productor' && !finca()) { <small><a routerLink="/dashboard/fincas/nueva">Registrar mi finca</a></small> }
+    </div>
+
+    <nav class="nav">
+      @for (item of menu(); track item.ruta) {
+        <a [routerLink]="'/dashboard/' + item.ruta" routerLinkActive="activo"><nt-icon [name]="item.icono" /> {{ item.texto }}</a>
+      }
+    </nav>
+
+    <div class="menu-pie">
+      <a class="enlace-suave" href="javascript:void(0)">Centro de ayuda</a>
+      <a class="enlace-suave" href="javascript:void(0)">Configuración</a>
+      <div class="usuario">
+        <span class="avatar">{{ sesion.iniciales() }}</span>
+        <span class="usuario-datos">
+          <strong>{{ sesion.nombre() }}</strong>
+          <small>{{ sesion.usuario()?.rol_display }}</small>
+        </span>
+        <button type="button" class="salir" (click)="logout()" title="Cerrar sesión" aria-label="Cerrar sesión">
+          <nt-icon name="logout" [size]="16" />
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="principal">
+    <header class="barra">
+      <span class="migas">{{ migas() }}</span>
+      <span class="barra-der">
+        <span class="demo">Datos de demostración</span>
+        <button type="button" class="campana" aria-label="Notificaciones"><nt-icon name="bell" /></button>
+        <span class="avatar avatar-claro">{{ sesion.iniciales() }}</span>
+      </span>
+    </header>
+
+    <main class="contenido">
+      <router-outlet />
+    </main>
+  </div>
+</div>
