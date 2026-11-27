@@ -1,0 +1,20 @@
+<div class="finca-mapa">
+  @if (mapa; as m) {
+    <div class="mapa-ventana" role="img" aria-label="Mapa de ubicación de la finca y área aproximada">
+      @for (tile of m.tiles; track tile.key) {
+        <img class="mapa-tile" [src]="tile.url" [style.left.px]="tile.left" [style.top.px]="tile.top" alt="" loading="lazy" />
+      }
+      <svg class="mapa-capa" [attr.viewBox]="'0 0 ' + m.width + ' ' + m.height" preserveAspectRatio="none">
+        @if (m.polygonPoints) {
+          <polygon [attr.points]="m.polygonPoints" class="area-poligono" />
+        }
+        <circle [attr.cx]="m.centro.x" [attr.cy]="m.centro.y" r="7" class="punto-finca" />
+      </svg>
+      <span class="mapa-coordenadas">{{ latitud }}, {{ longitud }}</span>
+      <span class="mapa-atribucion">© OpenStreetMap contributors</span>
+    </div>
+    <p class="mapa-nota">El área sombreada es una aproximación calculada con el punto central y las hectáreas declaradas. Para mostrar los linderos reales se necesitan las coordenadas de los vértices.</p>
+  } @else {
+    <div class="mapa-vacio">Ingresa una latitud y longitud válidas para ver la ubicación en el mapa.</div>
+  }
+</div>

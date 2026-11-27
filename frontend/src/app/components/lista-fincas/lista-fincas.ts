@@ -2,11 +2,12 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api';
+import { FincaMapaComponent } from '../finca-mapa/finca-mapa';
 
 @Component({
   selector: 'app-lista-fincas',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, FincaMapaComponent],
   template: `
     <div class="p-4">
       <div class="d-flex justify-content-between align-items-center mb-4">
@@ -25,6 +26,7 @@ import { ApiService } from '../../services/api';
               <h5 class="card-title text-success fw-bold">{{ finca.nombre }}</h5>
               <p class="card-text mb-1"><strong>{{ finca.municipio }}</strong></p>
               <p class="card-text text-muted small">{{ finca.departamento }}</p>
+              <app-finca-mapa [latitud]="finca.latitud" [longitud]="finca.longitud" [area]="finca.area_hectareas"></app-finca-mapa>
             </div>
           </div>
         </div>

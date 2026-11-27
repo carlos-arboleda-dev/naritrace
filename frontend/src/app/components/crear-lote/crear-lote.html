@@ -44,22 +44,10 @@
               @if (invalido('producto')) { <em>Elige un producto.</em> }
             </label>
 
-            <label class="campo" [class.malo]="invalido('variedadSel')">
+            <label class="campo" [class.malo]="invalido('variedad')">
               <span>Variedad *</span>
-              @if (opcionesVariedad().length) {
-                <span class="caja"><select formControlName="variedadSel">
-                  <option value="">Selecciona una variedad</option>
-                  @for (o of opcionesVariedad(); track o) { <option [value]="o">{{ o }}</option> }
-                  <option [value]="OTRA">Otra…</option>
-                </select><nt-icon name="chevron" [size]="15" /></span>
-                @if (v().variedadSel === OTRA) {
-                  <span class="caja"><input type="text" formControlName="variedadOtra" placeholder="Escribe la variedad" /></span>
-                }
-              } @else {
-                <span class="caja"><input type="text" placeholder="Ej: Castillo"
-                  [value]="v().variedadOtra ?? ''" (input)="form.patchValue({ variedadSel: '__otra__', variedadOtra: $any($event.target).value })" /></span>
-              }
-              @if (invalido('variedadSel')) { <em>Indica la variedad.</em> }
+              <span class="caja"><input type="text" formControlName="variedad" placeholder="Escribe la variedad, por ejemplo Castillo" /></span>
+              @if (invalido('variedad')) { <em>Indica la variedad.</em> }
             </label>
           </div>
 

@@ -8,15 +8,6 @@ import { IconComponent } from '../icon/icon';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
-const VARIEDADES: Record<string, string[]> = {
-  cafe: ['Castillo', 'Caturra', 'Colombia', 'Típica', 'Borbón', 'Tabi', 'Geisha'],
-  cacao: ['CCN-51', 'Criollo', 'Trinitario', 'Forastero'],
-  frutas: ['Hass', 'Lulo de Castilla', 'Mora de Castilla', 'Granadilla'],
-  acuicultura: ['Trucha arcoíris', 'Tilapia roja'],
-  pancoger: ['Papa criolla', 'Maíz', 'Fríjol', 'Yuca'],
-};
-const OTRA = '__otra__';
-
 export const PROCESOS = ['Lavado', 'Honey', 'Natural', 'Seco', 'Fermentado', 'Otro'];
 export const UNIDADES = [
   { valor: 'kg', texto: 'Kilogramos (kg)' }, { valor: 'lb', texto: 'Libras (lb)' },
@@ -38,7 +29,6 @@ export class CrearLoteComponent implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
 
-  readonly OTRA = OTRA;
   readonly procesos = PROCESOS;
   readonly unidades = UNIDADES;
 
@@ -56,8 +46,7 @@ export class CrearLoteComponent implements OnInit {
 
   form = this.fb.group({
     producto: ['', Validators.required],
-    variedadSel: ['', Validators.required],
-    variedadOtra: [''],
+    variedad: ['', Validators.required],
     cantidad: [null as number | null, [Validators.required, Validators.min(0.01)]],
     unidad: ['kg', Validators.required],
     fecha_cosecha: ['', Validators.required],
@@ -70,9 +59,8 @@ export class CrearLoteComponent implements OnInit {
 
   // ---------- datos derivados
   productoSel = computed(() => this.productos().find(p => String(p.id) === String(this.v().producto)));
-  opcionesVariedad = computed(() => VARIEDADES[this.productoSel()?.categoria ?? ''] ?? []);
   fincaSel = computed(() => this.fincas().find(f => String(f.id) === String(this.v().finca)));
-  variedad = computed(() => this.v().variedadSel === OTRA ? (this.v().variedadOtra ?? '').trim() : (this.v().variedadSel ?? ''));
+  variedad = computed(() => (this.v().variedad ?? '').trim());
   nombreFinca = computed(() => (this.fincaSel()?.nombre ?? '').replace(/^Finca\s+/i, ''));
   ubicacion = computed(() => {
     const f = this.fincaSel();
@@ -103,7 +91,11 @@ export class CrearLoteComponent implements OnInit {
   // ---------- ciclo de vida
   ngOnInit() {
     this.api.getMe().subscribe({ next: u => this.usuario.set(u), error: () => {} });
-    this.api.getProductosLista().subscribe(r => this.productos.set(r.results));
+    this.api.getProductosLista().subscribe(r => this.productos.set(
+      r.results.filter(p => ['cafe', 'cacao'].includes(p.categoria ?? ''))
+        .filter(p => ['café', 'cacao'].includes(p.nombre.trim().toLocaleLowerCase('es')))
+        .sort((a, b) => Number(b.categoria === 'cafe') - Number(a.categoria === 'cafe'))
+    ));
     this.api.getFincas().subscribe((r: any) => {
       const lista: Finca[] = r.results ?? r;
       this.fincas.set(lista);
@@ -111,8 +103,7 @@ export class CrearLoteComponent implements OnInit {
       this.cargarBorrador();
     });
     // Al cambiar de producto, la variedad anterior deja de aplicar
-    this.form.controls.producto.valueChanges.subscribe(() =>
-      this.form.patchValue({ variedadSel: '', variedadOtra: '' }, { emitEvent: true }));
+    this.form.controls.producto.valueChanges.subscribe(() => this.form.patchValue({ variedad: '' }));
   }
 
   /** Si se llega con ?borrador=ID se retoma ese lote. */
@@ -123,18 +114,14 @@ export class CrearLoteComponent implements OnInit {
       next: l => {
         if (l.estado !== 'borrador') { this.router.navigate(['/dashboard/lotes', id]); return; }
         this.loteId.set(id);
-        const opciones = VARIEDADES[l.producto?.categoria] ?? [];
-        const enLista = opciones.includes(l.variedad);
         this.form.patchValue({
           producto: String(l.producto.id), finca: String(l.finca.id),
-          variedadSel: l.variedad ? (enLista ? l.variedad : OTRA) : '',
-          variedadOtra: enLista ? '' : (l.variedad ?? ''),
+          variedad: l.variedad ?? '',
           cantidad: Number(l.cantidad) || null, unidad: l.unidad, fecha_cosecha: l.fecha_cosecha,
           proceso: l.proceso ?? '', notas_produccion: l.notas_produccion ?? '',
         }, { emitEvent: false });
         // patchValue con emitEvent:false no actualiza v(); lo forzamos
         this.form.updateValueAndValidity({ emitEvent: true });
-        this.form.patchValue({ variedadSel: l.variedad ? (enLista ? l.variedad : OTRA) : '' });
       },
       error: () => this.error.set('No pudimos cargar ese borrador.')
     });
@@ -144,7 +131,6 @@ export class CrearLoteComponent implements OnInit {
   invalido(campo: string): boolean {
     const c = this.form.get(campo);
     if (!c || !this.intentado()) return false;
-    if (campo === 'variedadSel' && this.v().variedadSel === OTRA) return !this.variedad();
     return c.invalid;
   }
 
@@ -152,8 +138,7 @@ export class CrearLoteComponent implements OnInit {
     const f = this.form.controls;
     const p = this.paso();
     if (p === 1) {
-      const sinVariedad = !this.variedad();
-      return f.producto.valid && !sinVariedad && f.cantidad.valid && f.unidad.valid && f.fecha_cosecha.valid && f.finca.valid;
+      return f.producto.valid && f.variedad.valid && f.cantidad.valid && f.unidad.valid && f.fecha_cosecha.valid && f.finca.valid;
     }
     if (p === 2) return f.finca.valid;
     return !!f.confirmo.value;
@@ -163,7 +148,7 @@ export class CrearLoteComponent implements OnInit {
   private payload() {
     const x = this.form.getRawValue();
     return {
-      producto: Number(x.producto), finca: Number(x.finca), variedad: this.variedad(),
+      producto: Number(x.producto), finca: Number(x.finca), variedad: (x.variedad ?? '').trim(),
       cantidad: Number(x.cantidad) || 0, unidad: x.unidad, fecha_cosecha: x.fecha_cosecha,
       proceso: x.proceso ?? '', notas_produccion: x.notas_produccion ?? '',
     };

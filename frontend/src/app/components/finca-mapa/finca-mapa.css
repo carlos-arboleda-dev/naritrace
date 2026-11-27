@@ -1,0 +1,11 @@
+.finca-mapa { margin: 1rem 0; }
+.mapa-ventana { position: relative; width: 100%; height: 320px; overflow: hidden; border: 1px solid #cbd8ce; border-radius: 12px; background: #e8eee6; }
+.mapa-tile { position: absolute; width: 256px; height: 256px; max-width: none; }
+.mapa-capa { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.area-poligono { fill: rgba(16, 133, 91, .28); stroke: #08734d; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.punto-finca { fill: #064d38; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.mapa-coordenadas, .mapa-atribucion { position: absolute; padding: 3px 7px; background: rgba(255,255,255,.9); border-radius: 4px; font-size: 11px; color: #183d30; }
+.mapa-coordenadas { top: 8px; left: 8px; }
+.mapa-atribucion { right: 5px; bottom: 4px; font-size: 10px; }
+.mapa-nota, .mapa-vacio { margin: .55rem 0 0; color: #547265; font-size: .85rem; }
+.mapa-vacio { display: grid; min-height: 140px; place-items: center; padding: 1rem; border: 1px dashed #b9cbbd; border-radius: 12px; background: #f8f8f1; text-align: center; }
