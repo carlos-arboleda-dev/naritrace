@@ -44,22 +44,10 @@
               @if (invalido('producto')) { <em>Elige un producto.</em> }
             </label>
 
-            <label class="campo" [class.malo]="invalido('variedadSel')">
+            <label class="campo" [class.malo]="invalido('variedad')">
               <span>Variedad *</span>
-              @if (opcionesVariedad().length) {
-                <span class="caja"><select formControlName="variedadSel">
-                  <option value="">Selecciona una variedad</option>
-                  @for (o of opcionesVariedad(); track o) { <option [value]="o">{{ o }}</option> }
-                  <option [value]="OTRA">Otra…</option>
-                </select><nt-icon name="chevron" [size]="15" /></span>
-                @if (v().variedadSel === OTRA) {
-                  <span class="caja"><input type="text" formControlName="variedadOtra" placeholder="Escribe la variedad" /></span>
-                }
-              } @else {
-                <span class="caja"><input type="text" placeholder="Ej: Castillo"
-                  [value]="v().variedadOtra ?? ''" (input)="form.patchValue({ variedadSel: '__otra__', variedadOtra: $any($event.target).value })" /></span>
-              }
-              @if (invalido('variedadSel')) { <em>Indica la variedad.</em> }
+              <span class="caja"><input type="text" formControlName="variedad" placeholder="Escribe la variedad, por ejemplo Castillo" /></span>
+              @if (invalido('variedad')) { <em>Indica la variedad.</em> }
             </label>
           </div>
 
@@ -130,28 +118,34 @@
             </label>
           </div>
 
-          <div class="mapa" role="img" aria-label="Mapa ilustrativo de la finca">
-            <svg viewBox="0 0 560 215" preserveAspectRatio="xMidYMid slice">
-              <g fill="none" stroke="#bfe7cf" stroke-width="1">
-                <path d="M0 40 C90 20 150 70 250 45 S430 10 560 50"/>
-                <path d="M0 72 C100 50 160 100 260 76 S440 40 560 82"/>
-                <path d="M0 104 C110 82 170 132 270 108 S450 72 560 114"/>
-                <path d="M0 140 C120 118 180 168 280 144 S460 108 560 150"/>
-                <path d="M0 176 C130 154 190 204 290 180 S470 144 560 186"/>
-              </g>
-              <path d="M95 0 L150 62 L560 60" fill="none" stroke="#9fdcbd" stroke-width="9" stroke-linejoin="round" opacity=".8"/>
-              <path d="M0 150 C120 130 300 95 560 70" fill="none" stroke="#9fdcbd" stroke-width="9" opacity=".8"/>
-              <path d="M310 118 L340 215" fill="none" stroke="#9fdcbd" stroke-width="9" opacity=".8"/>
-              <polygon points="150,62 318,46 372,112 238,148 135,118" fill="#83deb1" fill-opacity=".55" stroke="#0a5a3e" stroke-width="1.6"/>
-              <circle cx="240" cy="97" r="13" fill="#074832"/>
-              <g transform="translate(231 88)" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M9 14s5-4.4 5-8.4a5 5 0 0 0-10 0c0 4 5 8.4 5 8.4Z"/><circle cx="9" cy="5.6" r="1.7"/></g>
-              <rect x="206" y="112" width="68" height="20" rx="6" fill="#f5f2e7" stroke="#d9dccb"/>
-              <text x="240" y="126" text-anchor="middle" font-size="10" font-weight="600" fill="#0b3d2b" font-family="Manrope, sans-serif">{{ nombreFinca() || 'Tu finca' }}</text>
-              <text x="12" y="26" font-size="9" font-weight="700" fill="#09714e" font-family="Manrope, sans-serif">VEREDA {{ (fincaSel()?.vereda || 'sin registrar').toUpperCase() }} · {{ (fincaSel()?.municipio || '').toUpperCase() }}</text>
-              <line x1="12" y1="196" x2="62" y2="196" stroke="#074832" stroke-width="2"/>
-              <text x="70" y="199" font-size="8.5" fill="#3b6954" font-family="Manrope, sans-serif">100 m · Área ilustrativa</text>
-            </svg>
-          </div>
+          @if (fincaConUbicacion()) {
+            <!-- El mismo polígono guardado de la finca; es el que quedará asociado al lote al publicarlo -->
+            <app-finca-mapa [latitud]="fincaSel()?.latitud" [longitud]="fincaSel()?.longitud" [area]="fincaSel()?.area_hectareas"
+                            [poligono]="fincaSel()?.poligono_geojson" [origen]="fincaSel()?.poligono_origen" [alto]="215" [mostrarNota]="false" />
+          } @else {
+            <div class="mapa" role="img" aria-label="Mapa ilustrativo de la finca">
+              <svg viewBox="0 0 560 215" preserveAspectRatio="xMidYMid slice">
+                <g fill="none" stroke="#bfe7cf" stroke-width="1">
+                  <path d="M0 40 C90 20 150 70 250 45 S430 10 560 50"/>
+                  <path d="M0 72 C100 50 160 100 260 76 S440 40 560 82"/>
+                  <path d="M0 104 C110 82 170 132 270 108 S450 72 560 114"/>
+                  <path d="M0 140 C120 118 180 168 280 144 S460 108 560 150"/>
+                  <path d="M0 176 C130 154 190 204 290 180 S470 144 560 186"/>
+                </g>
+                <path d="M95 0 L150 62 L560 60" fill="none" stroke="#9fdcbd" stroke-width="9" stroke-linejoin="round" opacity=".8"/>
+                <path d="M0 150 C120 130 300 95 560 70" fill="none" stroke="#9fdcbd" stroke-width="9" opacity=".8"/>
+                <path d="M310 118 L340 215" fill="none" stroke="#9fdcbd" stroke-width="9" opacity=".8"/>
+                <polygon points="150,62 318,46 372,112 238,148 135,118" fill="#83deb1" fill-opacity=".55" stroke="#0a5a3e" stroke-width="1.6"/>
+                <circle cx="240" cy="97" r="13" fill="#074832"/>
+                <g transform="translate(231 88)" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round"><path d="M9 14s5-4.4 5-8.4a5 5 0 0 0-10 0c0 4 5 8.4 5 8.4Z"/><circle cx="9" cy="5.6" r="1.7"/></g>
+                <rect x="206" y="112" width="68" height="20" rx="6" fill="#f5f2e7" stroke="#d9dccb"/>
+                <text x="240" y="126" text-anchor="middle" font-size="10" font-weight="600" fill="#0b3d2b" font-family="Manrope, sans-serif">{{ nombreFinca() || 'Tu finca' }}</text>
+                <text x="12" y="26" font-size="9" font-weight="700" fill="#09714e" font-family="Manrope, sans-serif">VEREDA {{ (fincaSel()?.vereda || 'sin registrar').toUpperCase() }} · {{ (fincaSel()?.municipio || '').toUpperCase() }}</text>
+                <line x1="12" y1="196" x2="62" y2="196" stroke="#074832" stroke-width="2"/>
+                <text x="70" y="199" font-size="8.5" fill="#3b6954" font-family="Manrope, sans-serif">100 m · Área ilustrativa</text>
+              </svg>
+            </div>
+          }
 
           <div class="fila tres">
             <label class="campo"><span>Latitud</span><span class="caja"><input type="text" [value]="latitudTexto()" readonly /></span></label>
@@ -160,7 +154,8 @@
           </div>
 
           <div class="aviso"><nt-icon name="info" [size]="15" />
-            <span>Mapa ilustrativo de la finca. En la vista pública solo se comparte el municipio y una ubicación aproximada.</span></div>
+            <span>{{ fincaConUbicacion() ? (fincaSel()?.poligono_origen === 'medido' ? 'Polígono con los linderos registrados de tu finca.' : 'Área aproximada de tu finca (punto central y hectáreas declaradas).') : 'Mapa ilustrativo: tu finca aún no tiene coordenadas registradas.' }}
+              Al publicar, el lote conserva esta ubicación. En la vista pública solo se comparte el municipio.</span></div>
         }
 
         <!-- PASO 3 -->
@@ -227,7 +222,7 @@
         <nt-icon name="arrow-right" [size]="15" />
       </button>
     </div>
-    <p class="pie">Tus cambios se conservan al continuar. Datos ficticios para demostración.</p>
+    <p class="pie">Tus cambios se conservan al continuar.</p>
   }
 
   <!-- ===== PASO 4: éxito ===== -->
@@ -246,9 +241,8 @@
         <qrcode [qrdata]="r.qr_codigo" [width]="150" [margin]="1" colorDark="#074832" colorLight="#f5f2e7" [errorCorrectionLevel]="'M'" />
         <h3>{{ productoSel()?.categoria_display || productoSel()?.nombre }} · {{ fincaSel()?.nombre }}</h3>
         <p class="cod">{{ r.codigo }} · {{ ubicacion().split(',')[0] }}, {{ fincaSel()?.departamento }}</p>
-        <span class="etq">QR de demostración</span>
         <button type="button" class="btn-principal ancho" (click)="imprimirEtiqueta()">Descargar etiqueta PDF <nt-icon name="download" [size]="15" /></button>
-        <small class="nota-verde">Etiqueta conceptual. Escanéala para abrir la vista pública.</small>
+        <small class="nota-verde">Escanéala para abrir la vista pública.</small>
       </article>
 
       <article class="tarjeta publicado">
@@ -273,7 +267,7 @@
     </div>
 
     <div class="aviso"><nt-icon name="info" [size]="15" />
-      <span>Registro conceptual creado por {{ responsable() }}. El QR y el enlace son de demostración; la información no está certificada oficialmente.</span></div>
+      <span>Registro creado por {{ responsable() }}. La información no está certificada oficialmente.</span></div>
 
     <div class="acciones">
       <a class="btn-borde" routerLink="/dashboard/lotes">Volver a mis lotes</a>

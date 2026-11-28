@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators, FormGroup } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api';
+import { MUNICIPIOS_NARINO } from '../../data/municipios-narino';
 
 @Component({
   selector: 'app-registro',
@@ -12,6 +13,8 @@ import { ApiService } from '../../services/api';
   styleUrl: './registro.css'
 })
 export class RegistroComponent {
+  /** Los 64 municipios de Nariño; se guardan como "Municipio, Nariño" (mismo formato de antes). */
+  readonly municipios = MUNICIPIOS_NARINO;
   form: FormGroup;
   loading = false;
   error = '';

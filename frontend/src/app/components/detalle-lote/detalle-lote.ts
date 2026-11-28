@@ -4,11 +4,12 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReactiveFormsModule, FormBuilder, Validators, FormGroup } from '@angular/forms';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { ApiService } from '../../services/api';
+import { FincaMapaComponent } from '../finca-mapa/finca-mapa';
 
 @Component({
   selector: 'app-detalle-lote',
   standalone: true,
-  imports: [CommonModule, RouterLink, QRCodeComponent, ReactiveFormsModule],
+  imports: [CommonModule, RouterLink, QRCodeComponent, ReactiveFormsModule, FincaMapaComponent],
   templateUrl: './detalle-lote.html',
   styleUrl: './detalle-lote.css'
 })
@@ -41,9 +42,13 @@ export class DetalleLoteComponent implements OnInit {
     this.cargarMovimientos();
   }
 
+  /** Lotes publicados: la ubicación guardada al publicar. Borradores (o lotes antiguos): la finca actual. */
+  ubicacion: any = null;
+
   cargarLote() {
     this.api.getLote(this.id).subscribe(data => {
       this.lote = data;
+      this.ubicacion = data.origen_geo ?? data.finca ?? null;
       this.cdr.detectChanges();
     });
   }

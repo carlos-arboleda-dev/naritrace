@@ -8,6 +8,12 @@
   @if (mensaje()) { <div class="nt-aviso"><nt-icon name="check" [size]="15" /><span>{{ mensaje() }}</span></div> }
 
   <article class="nt-tarjeta">
+    @if (vista === 'solicitudes') {
+      <div class="pestanas" role="tablist">
+        <button type="button" role="tab" [class.on]="tipoSolicitud() === 'roles'" (click)="cambiarTipoSolicitud('roles')">Roles</button>
+        <button type="button" role="tab" [class.on]="tipoSolicitud() === 'fincas'" (click)="cambiarTipoSolicitud('fincas')">Cambios de finca@if (pendientesFinca()) { <b class="contador">{{ pendientesFinca() }}</b> }</button>
+      </div>
+    }
     @if (vista !== 'municipios') {
       <div class="barra">
         <label class="nt-campo"><span>Buscar</span><span class="nt-caja"><input type="text" placeholder="Nombre, código o municipio" (input)="alBuscar($any($event.target).value)" /><nt-icon name="search" [size]="15" /></span></label>
@@ -17,7 +23,9 @@
         }
         @if (vista === 'solicitudes') {
           <label class="nt-campo"><span>Estado</span><span class="nt-caja"><select (change)="alFiltrar($any($event.target).value)">
-            <option value="pendiente">Pendientes</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option><option value="todas">Todas</option></select><nt-icon name="chevron" [size]="15" /></span></label>
+            <option value="pendiente" [selected]="!filtro() || filtro() === 'pendiente'">Pendientes</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option>
+            @if (tipoSolicitud() === 'fincas') { <option value="cancelada">Canceladas</option> }
+            <option value="todas">Todas</option></select><nt-icon name="chevron" [size]="15" /></span></label>
         }
         @if (vista === 'auditoria') {
           <label class="nt-campo"><span>Acción</span><span class="nt-caja"><select (change)="alFiltrarAccion($any($event.target).value)">
@@ -68,6 +76,38 @@
             </tbody>
           }
           @case ('solicitudes') {
+           @if (tipoSolicitud() === 'fincas') {
+            <thead><tr><th>Finca</th><th>Cambios propuestos</th><th>Motivo</th><th>Fecha</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              @for (s of filas(); track s.id) {
+                <tr><td><strong>{{ s.finca_nombre }}</strong><br /><small class="nt-nota">{{ s.finca_municipio }} · {{ s.solicitante_nombre }}</small></td>
+                  <td><ul class="cambios">@for (c of s.campos; track c.campo) {
+                    <li><span>{{ c.etiqueta }}:</span> @if (c.campo === 'poligono_geojson') { <strong>linderos modificados</strong> ({{ valorCampo(c.campo, c.antes) }} → {{ valorCampo(c.campo, c.despues) }}) } @else { {{ valorCampo(c.campo, c.antes) }} → <strong>{{ valorCampo(c.campo, c.despues) }}</strong> }</li> }</ul>
+                    @if (cambiaUbicacion(s)) { <button type="button" class="nt-enlace" (click)="alternarDetalle(s.id)">{{ abierta() === s.id ? 'Ocultar mapas' : 'Ver mapas antes / después' }}</button> }</td>
+                  <td><small>{{ s.motivo }}</small>@if (s.nota_admin) { <br /><small class="nt-nota">Nota: {{ s.nota_admin }}</small> }</td>
+                  <td>{{ fechaCorta(s.fecha_solicitud) }}</td>
+                  <td><span class="nt-estado" [class.oscuro]="s.estado === 'rechazada'" [class.gris]="s.estado === 'pendiente' || s.estado === 'cancelada'">{{ s.estado_display }}</span></td>
+                  <td class="der">
+                    @if (s.estado === 'pendiente') {
+                      <button type="button" class="nt-btn-oscuro chico" (click)="resolverFinca(s, 'aprobar')" [disabled]="ocupado() === s.id">Aprobar</button>
+                      <button type="button" class="nt-btn-borde chico" (click)="resolverFinca(s, 'rechazar')" [disabled]="ocupado() === s.id">Rechazar</button>
+                    } @else if (s.revisada_por_nombre) { <small class="nt-nota">por {{ s.revisada_por_nombre }}</small> }
+                  </td></tr>
+                @if (abierta() === s.id) {
+                  <tr class="detalle"><td colspan="6">
+                    <div class="mapas">
+                      <div><b>Actual</b>
+                        <app-finca-mapa [latitud]="geo(s, 'antes', 'latitud')" [longitud]="geo(s, 'antes', 'longitud')" [area]="geo(s, 'antes', 'area_hectareas')"
+                                        [poligono]="geo(s, 'antes', 'poligono_geojson')" [origen]="geo(s, 'antes', 'poligono_origen')" [alto]="230" /></div>
+                      <div><b>Propuesto</b>
+                        <app-finca-mapa [latitud]="geo(s, 'despues', 'latitud')" [longitud]="geo(s, 'despues', 'longitud')" [area]="geo(s, 'despues', 'area_hectareas')"
+                                        [poligono]="geo(s, 'despues', 'poligono_geojson')" [origen]="geo(s, 'despues', 'poligono_origen')" [alto]="230" /></div>
+                    </div>
+                  </td></tr>
+                }
+              } @empty { <tr><td colspan="6" class="nt-vacio">{{ cargando() ? 'Cargando…' : 'No hay solicitudes de cambio en este estado.' }}</td></tr> }
+            </tbody>
+           } @else {
             <thead><tr><th>Solicitante</th><th>Rol pedido</th><th>Contacto</th><th>Fecha</th><th>Estado</th><th></th></tr></thead>
             <tbody>
               @for (s of filas(); track s.id) {
@@ -82,6 +122,7 @@
                   </td></tr>
               } @empty { <tr><td colspan="6" class="nt-vacio">{{ cargando() ? 'Cargando…' : 'No hay solicitudes en este estado.' }}</td></tr> }
             </tbody>
+           }
           }
           @case ('auditoria') {
             <thead><tr><th>Fecha / hora</th><th>Usuario</th><th>Acción</th><th>Recurso / detalle</th><th>Resultado</th></tr></thead>

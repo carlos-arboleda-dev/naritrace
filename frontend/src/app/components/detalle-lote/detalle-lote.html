@@ -21,6 +21,15 @@
           </button>
         </div>
       </div>
+
+      <!-- Ubicación de origen: el mismo polígono que se vio al registrar el lote -->
+      <div class="card shadow-sm p-4 border-0 mb-4" *ngIf="ubicacion as u">
+        <h6 class="fw-bold mb-1">Ubicación de origen</h6>
+        <p class="small text-muted mb-0">{{ u.nombre }} · {{ u.vereda ? 'Vereda ' + u.vereda + ' · ' : '' }}{{ u.municipio }}<span *ngIf="u.area_hectareas"> · {{ u.area_hectareas }} ha</span></p>
+        <app-finca-mapa [latitud]="u.latitud" [longitud]="u.longitud" [area]="u.area_hectareas"
+                        [poligono]="u.poligono_geojson" [origen]="u.poligono_origen" [alto]="240"></app-finca-mapa>
+        <small class="text-muted" *ngIf="lote.origen_geo">Ubicación registrada al publicar el lote. Si la finca se actualiza después, este lote conserva su ubicación original.</small>
+      </div>
     </div>
 
     <!-- Columna Derecha: Movimientos y Línea de Tiempo -->

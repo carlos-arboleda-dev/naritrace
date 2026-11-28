@@ -1,0 +1,14 @@
+:host { display: block; }
+.formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin-top: 14px; }
+.formulario .ancho { grid-column: 1 / -1; }
+.opciones { display: flex; gap: 18px; font-weight: 500; }
+.opciones label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.nt-caja input[type="file"] { padding: 8px 12px; }
+.acciones { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.der { text-align: right; white-space: nowrap; }
+.chico { padding: 6px 12px; font-size: 12px; border-radius: 8px; }
+.eliminar { margin-left: 12px; color: #8a2a1f; }
+.pie { margin-top: 14px; align-items: center; }
+.pag { display: flex; gap: 14px; }
+.pag button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 760px) { .formulario { grid-template-columns: 1fr; } }

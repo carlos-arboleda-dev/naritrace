@@ -11,7 +11,11 @@ from rest_framework.views import APIView
 from usuarios.models import SolicitudRol, Usuario
 from . import ledger
 from .auditoria import auditar
-from .models import BloqueLedger, ConsultaPublica, EventoAuditoria, Finca, Lote, Movimiento, Producto
+from django.db import transaction
+
+from .models import (BloqueLedger, ConsultaPublica, EventoAuditoria, Finca, Lote, Movimiento, Producto,
+                     SolicitudCambioFinca)
+from .serializers import FincaSerializer, SolicitudCambioFincaSerializer
 from .pagination import PaginacionEstandar
 from .permissions import EsAdministrador
 
@@ -159,6 +163,9 @@ class AdminResumenView(APIView):
         viejas = pend.filter(fecha_solicitud__lt=ahora - timedelta(days=3)).count()
         if viejas:
             alertas.append({'nivel': 'baja', 'texto': f'{viejas} solicitud(es) de rol llevan más de 3 días sin respuesta.', 'ruta': '/dashboard/admin/solicitudes'})
+        cambios_finca = SolicitudCambioFinca.objects.filter(estado='pendiente').count()
+        if cambios_finca:
+            alertas.append({'nivel': 'media', 'texto': f'{cambios_finca} solicitud(es) de cambio de finca esperan revisión.', 'ruta': '/dashboard/admin/solicitudes'})
 
         # ---------- auditoría reciente
         ultimos = EventoAuditoria.objects.select_related('usuario')[:8]
@@ -362,6 +369,61 @@ class AdminSolicitudResolverView(APIView):
             auditar(request.user, 'Rechazó solicitud', s.usuario.codigo, s.get_rol_solicitado_display())
         s.save()
         return Response({'id': s.id, 'estado': s.estado})
+
+
+class AdminSolicitudesFincaView(APIView):
+    """GET /api/admin/solicitudes-finca/?estado=pendiente|aprobada|rechazada|cancelada|todas"""
+    permission_classes = [EsAdministrador]
+
+    def get(self, request):
+        estado = request.query_params.get('estado', 'pendiente')
+        qs = SolicitudCambioFinca.objects.select_related('finca', 'solicitante', 'revisada_por')
+        if estado != 'todas':
+            qs = qs.filter(estado=estado)
+        return Response(SolicitudCambioFincaSerializer(qs[:300], many=True).data)
+
+
+class AdminSolicitudFincaResolverView(APIView):
+    """POST /api/admin/solicitudes-finca/<id>/resolver/  {decision: 'aprobar'|'rechazar', nota}
+
+    Al aprobar se aplican los cambios con las mismas validaciones del registro de fincas
+    (coordenadas, polígono y área coherentes). Si la finca cambió después de la solicitud,
+    no se aplica para no pisar datos más recientes.
+    """
+    permission_classes = [EsAdministrador]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            s = SolicitudCambioFinca.objects.select_for_update().select_related('finca').filter(pk=pk).first()
+            if not s:
+                return Response({'error': 'Solicitud no encontrada'}, status=status.HTTP_404_NOT_FOUND)
+            if s.estado != 'pendiente':
+                return Response({'error': 'Esta solicitud ya fue resuelta.'}, status=status.HTTP_409_CONFLICT)
+            decision = request.data.get('decision')
+            if decision not in ('aprobar', 'rechazar'):
+                return Response({'error': "decision debe ser 'aprobar' o 'rechazar'"}, status=status.HTTP_400_BAD_REQUEST)
+            s.nota_admin = str(request.data.get('nota', ''))[:300]
+            s.revisada_por = request.user
+            s.fecha_resolucion = timezone.now()
+            if decision == 'aprobar':
+                actual = FincaSerializer(s.finca).data
+                desactualizados = [k for k, v in s.valores_anteriores.items() if actual.get(k) != v]
+                if desactualizados:
+                    return Response({'error': 'La finca cambió después de esta solicitud '
+                                              f"({', '.join(desactualizados)}). Recházala y pide una nueva."},
+                                    status=status.HTTP_409_CONFLICT)
+                serializer = FincaSerializer(s.finca, data=s.cambios, partial=True, context={'request': request})
+                if not serializer.is_valid():
+                    return Response({'error': 'Los cambios ya no son válidos.', 'detalle': serializer.errors},
+                                    status=status.HTTP_400_BAD_REQUEST)
+                serializer.save()
+                s.estado = 'aprobada'
+                auditar(request.user, 'Aprobó cambio de finca', s.finca.nombre, ', '.join(s.cambios.keys()))
+            else:
+                s.estado = 'rechazada'
+                auditar(request.user, 'Rechazó cambio de finca', s.finca.nombre, s.nota_admin)
+            s.save()
+        return Response(SolicitudCambioFincaSerializer(s).data)
 
 
 class AdminCadenaView(APIView):

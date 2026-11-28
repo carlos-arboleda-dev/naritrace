@@ -176,6 +176,8 @@ CORS_ALLOWED_ORIGINS = config(
     default='http://localhost:4200',
     cast=Csv()
 )
+# Permite al frontend leer el nombre del archivo al descargar documentos
+CORS_EXPOSE_HEADERS = ['Content-Disposition']
 
 # URL pública del frontend (se usa para armar el enlace del QR de cada lote)
 FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:4200').rstrip('/')

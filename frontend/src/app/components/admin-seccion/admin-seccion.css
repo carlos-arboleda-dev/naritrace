@@ -9,4 +9,12 @@
 .pag button:disabled { opacity: .4; cursor: default; }
 .medidor { display: inline-block; width: 70px; height: 8px; background: var(--nt-menta-100); border-radius: 5px; overflow: hidden; vertical-align: middle; margin-right: 6px; }
 .medidor i { display: block; height: 100%; background: var(--nt-verde-700); }
-@media (max-width: 1000px) { .barra { grid-template-columns: 1fr; } }
+.pestanas { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.pestanas button { background: transparent; border: 1px solid var(--nt-borde); color: var(--nt-texto-suave); font: inherit; font-weight: 700; font-size: 13px; padding: 8px 16px; border-radius: 9px; cursor: pointer; }
+.pestanas button.on { background: var(--nt-verde-900); color: #fff; border-color: var(--nt-verde-900); }
+.contador { display: inline-block; margin-left: 6px; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #f2b84b; color: #3b2a00; font-size: 11px; }
+.cambios { list-style: none; margin: 0 0 4px; padding: 0; font-size: 12.5px; }
+.cambios span { color: var(--nt-texto-suave); }
+.detalle td { background: var(--nt-menta-50); }
+.mapas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 1000px) { .barra, .mapas { grid-template-columns: 1fr; } }

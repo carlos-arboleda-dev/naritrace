@@ -4,7 +4,7 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     ProductoViewSet, FincaViewSet,
     LoteViewSet, MovimientoViewSet,
-    CertificacionViewSet, TrazabilidadPublicaViewSet, 
+    CertificacionViewSet, TrazabilidadPublicaViewSet, SolicitudCambioFincaViewSet,
     EstadisticasAdminView,
     MeView,
 )
@@ -17,6 +17,7 @@ router.register(r'fincas', FincaViewSet, basename='finca')
 router.register(r'lotes', LoteViewSet, basename='lote')
 router.register(r'movimientos', MovimientoViewSet, basename='movimiento')
 router.register(r'certificaciones', CertificacionViewSet, basename='certificacion')
+router.register(r'solicitudes-finca', SolicitudCambioFincaViewSet, basename='solicitud-finca')
 
 # Endpoint público
 public_router = DefaultRouter()
@@ -38,6 +39,8 @@ urlpatterns = [
     path('admin/municipios/', va.AdminMunicipiosView.as_view()),
     path('admin/solicitudes/', va.AdminSolicitudesView.as_view()),
     path('admin/solicitudes/<int:pk>/resolver/', va.AdminSolicitudResolverView.as_view()),
+    path('admin/solicitudes-finca/', va.AdminSolicitudesFincaView.as_view()),
+    path('admin/solicitudes-finca/<int:pk>/resolver/', va.AdminSolicitudFincaResolverView.as_view()),
     path('admin/cadena/', va.AdminCadenaView.as_view()),
 
     # Distribuidor / acopiador / transportador
