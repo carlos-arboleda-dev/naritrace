@@ -1,0 +1,57 @@
+<section class="nt-pagina">
+  <header>
+    <h1 class="nt-titulo">Movimientos</h1>
+    <p class="nt-sub">Todos los eventos de tus lotes publicados. Cada evento queda sellado en el registro encadenado y no se puede editar ni borrar.</p>
+  </header>
+
+  @if (error()) { <div class="nt-aviso error">{{ error() }}</div> }
+  @if (mensaje()) { <div class="nt-aviso"><nt-icon name="check" [size]="15" /><span>{{ mensaje() }}</span></div> }
+
+  <article class="nt-tarjeta">
+    <h2 class="nt-h2">Registrar un evento</h2>
+    <p class="nt-nota">Beneficio, secado, fermentación, certificaciones… El acopio, transporte y entrega los registran los actores de la cadena.</p>
+    @if (lotes().length === 0) {
+      <p class="nt-nota mt">Aún no tienes lotes publicados. <a routerLink="/dashboard/lotes/nuevo">Registra y publica un lote</a> para añadir eventos.</p>
+    } @else {
+      <form class="formulario" [formGroup]="form" (ngSubmit)="registrar()">
+        <label class="nt-campo" [class.malo]="invalido('lote')"><span>Lote *</span><span class="nt-caja"><select formControlName="lote">
+          <option value="">Selecciona un lote</option>
+          @for (l of lotes(); track l.id) { <option [value]="l.id">{{ l.codigo }} · {{ l.producto_nombre }}@if (l.variedad) { · {{ l.variedad }} }</option> }
+        </select><nt-icon name="chevron" [size]="15" /></span></label>
+        <label class="nt-campo"><span>Tipo de evento *</span><span class="nt-caja"><select formControlName="tipo">
+          @for (t of tiposProductor; track t.v) { <option [value]="t.v">{{ t.t }}</option> }
+        </select><nt-icon name="chevron" [size]="15" /></span></label>
+        <label class="nt-campo ancho" [class.malo]="invalido('descripcion')"><span>Descripción *</span><span class="nt-caja">
+          <input type="text" formControlName="descripcion" maxlength="1000" placeholder="Ej: Secado en marquesina durante 12 días" /></span></label>
+        <label class="nt-campo"><span>Origen</span><span class="nt-caja"><input type="text" formControlName="origen" maxlength="200" placeholder="Opcional" /></span></label>
+        <label class="nt-campo"><span>Destino</span><span class="nt-caja"><input type="text" formControlName="destino" maxlength="200" placeholder="Opcional" /></span></label>
+        <div class="acciones"><button type="submit" class="nt-btn-oscuro" [disabled]="guardando()">{{ guardando() ? 'Registrando…' : 'Registrar evento' }}</button></div>
+      </form>
+    }
+  </article>
+
+  <article class="nt-tarjeta">
+    <div class="barra">
+      <label class="nt-campo"><span>Buscar</span><span class="nt-caja"><input type="text" placeholder="Código, producto o descripción" (input)="alBuscar($any($event.target).value)" /><nt-icon name="search" [size]="15" /></span></label>
+      <label class="nt-campo"><span>Lote</span><span class="nt-caja"><select (change)="alFiltrarLote($any($event.target).value)">
+        <option value="">Todos</option>@for (l of lotes(); track l.id) { <option [value]="l.id">{{ l.codigo }}</option> }</select><nt-icon name="chevron" [size]="15" /></span></label>
+      <label class="nt-campo"><span>Tipo</span><span class="nt-caja"><select (change)="alFiltrarTipo($any($event.target).value)">
+        <option value="">Todos</option>@for (t of tipos; track t.v) { <option [value]="t.v">{{ t.t }}</option> }</select><nt-icon name="chevron" [size]="15" /></span></label>
+    </div>
+    <div class="nt-tabla-scroll"><table class="nt-tabla">
+      <thead><tr><th>Fecha / hora</th><th>Evento</th><th>Lote</th><th>Origen → destino</th><th>Responsable</th><th>Sello</th></tr></thead>
+      <tbody>
+        @for (m of filas(); track m.id) {
+          <tr><td>{{ fechaCorta(m.fecha) }}</td>
+            <td><strong>{{ m.tipo_display }}</strong>@if (m.descripcion) { <br /><small class="nt-nota">{{ m.descripcion }}</small> }</td>
+            <td><a [routerLink]="['/dashboard/lotes', m.lote]">{{ m.lote_codigo || 'Lote #' + m.lote }}</a><br /><small class="nt-nota">{{ m.producto_nombre }}</small></td>
+            <td>{{ m.origen || '—' }} → {{ m.destino || '—' }}</td>
+            <td>{{ m.actor_nombre }}</td>
+            <td class="nt-mono" [title]="m.hash_blockchain">{{ m.hash_blockchain ? m.hash_blockchain.slice(0, 10) + '…' : '—' }}</td></tr>
+        } @empty { <tr><td colspan="6" class="nt-vacio">{{ cargando() ? 'Cargando…' : 'No hay movimientos con esos filtros.' }}</td></tr> }
+      </tbody></table></div>
+    <div class="nt-fila pie"><span class="nt-nota">Página {{ pagina() }} de {{ totalPaginas() }} · {{ total() }} movimientos</span>
+      <span class="pag"><button type="button" class="nt-enlace" (click)="irA(pagina() - 1)" [disabled]="pagina() === 1">Anterior</button>
+        <button type="button" class="nt-enlace" (click)="irA(pagina() + 1)" [disabled]="pagina() === totalPaginas()">Siguiente</button></span></div>
+  </article>
+</section>

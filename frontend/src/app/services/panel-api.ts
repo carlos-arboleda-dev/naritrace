@@ -32,6 +32,8 @@ export class PanelApiService {
   adminMunicipios() { return this.get<any[]>('admin/municipios/'); }
   adminSolicitudes(estado = 'pendiente') { return this.get<any[]>('admin/solicitudes/', { estado }); }
   adminResolver(id: number, decision: 'aprobar' | 'rechazar', nota = '') { return this.post<any>(`admin/solicitudes/${id}/resolver/`, { decision, nota }); }
+  adminSolicitudesFinca(estado = 'pendiente') { return this.get<any[]>('admin/solicitudes-finca/', { estado }); }
+  adminResolverFinca(id: number, decision: 'aprobar' | 'rechazar', nota = '') { return this.post<any>(`admin/solicitudes-finca/${id}/resolver/`, { decision, nota }); }
   adminCadena() { return this.get<any>('admin/cadena/'); }
   adminVerificarCadena() { return this.post<any>('admin/cadena/'); }
 

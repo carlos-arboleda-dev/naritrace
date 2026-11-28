@@ -81,3 +81,14 @@ class EventoAuditoriaAdmin(SoloLectura):
     list_display = ('fecha', 'usuario', 'accion', 'recurso', 'resultado')
     list_filter = ('resultado', 'accion')
     search_fields = ('recurso', 'detalle', 'usuario__username')
+
+
+from .models import SolicitudCambioFinca
+
+
+@admin.register(SolicitudCambioFinca)
+class SolicitudCambioFincaAdmin(SoloLectura):
+    """Se resuelven desde el panel (aplican las validaciones del polígono); aquí solo se consultan."""
+    list_display = ('finca', 'solicitante', 'estado', 'fecha_solicitud', 'revisada_por')
+    list_filter = ('estado',)
+    search_fields = ('finca__nombre', 'solicitante__username')

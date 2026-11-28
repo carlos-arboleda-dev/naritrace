@@ -5,6 +5,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { ApiService, Finca, Producto, Usuario } from '../../services/api';
 import { IconComponent } from '../icon/icon';
+import { FincaMapaComponent } from '../finca-mapa/finca-mapa';
+import { comoPoligono } from '../finca-mapa/finca-geo';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -19,7 +21,7 @@ interface Publicado { codigo: string; qr_codigo: string; lote: any; }
 @Component({
   selector: 'app-crear-lote',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, QRCodeComponent, IconComponent],
+  imports: [ReactiveFormsModule, RouterLink, QRCodeComponent, IconComponent, FincaMapaComponent],
   templateUrl: './crear-lote.html',
   styleUrl: './crear-lote.css'
 })
@@ -85,6 +87,11 @@ export class CrearLoteComponent implements OnInit {
   areaTexto = computed(() => {
     const a = this.fincaSel()?.area_hectareas;
     return a ? `${Number(a).toLocaleString('es-CO', { maximumFractionDigits: 2 })} ha` : 'No registrada';
+  });
+  /** La finca tiene punto o polígono guardado: se muestra su mapa real en lugar de la ilustración. */
+  fincaConUbicacion = computed(() => {
+    const f = this.fincaSel();
+    return !!f && (!!comoPoligono(f.poligono_geojson) || (f.latitud != null && f.latitud !== '' && f.longitud != null && f.longitud !== ''));
   });
   hintCantidad = computed(() => this.productoSel()?.categoria === 'cafe' ? 'Peso de café pergamino seco.' : '');
 
@@ -240,8 +247,10 @@ export class CrearLoteComponent implements OnInit {
   }
   private coord(valor: string | null | undefined, pos: string, neg: string) {
     if (valor === null || valor === undefined || valor === '') return 'No registrada';
-    const n = Number(valor);
-    return `${Math.abs(n).toFixed(4)}° ${n >= 0 ? pos : neg}`;
+    // Se muestra el valor guardado completo, sin recortar decimales
+    const texto = String(valor).trim();
+    const n = Number(texto);
+    return `${texto.replace(/^[-+]/, '')}° ${n >= 0 ? pos : neg}`;
   }
   minusculas(t: string) { return (t ?? '').toLowerCase(); }
   nombreCorto(n: string) { return (n ?? '').replace(/^Finca\s+/i, ''); }

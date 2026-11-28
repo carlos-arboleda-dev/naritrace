@@ -13,7 +13,8 @@ import { InicioComponent } from './components/inicio/inicio';
 import { AdminSeccionComponent } from './components/admin-seccion/admin-seccion';
 import { DistribuidorListaComponent } from './components/distribuidor-lista/distribuidor-lista';
 import { rolGuard } from './guards/rol.guard';
-import { ProximamenteComponent } from './components/proximamente/proximamente';
+import { MovimientosComponent } from './components/movimientos/movimientos';
+import { DocumentosComponent } from './components/documentos/documentos';
 
 
 export const routes: Routes = [
@@ -38,8 +39,9 @@ export const routes: Routes = [
       { path: 'lotes/:id', component: DetalleLoteComponent, canActivate: [rolGuard('productor')] },
       { path: 'fincas', component: ListaFincasComponent, canActivate: [rolGuard('productor')] },
       { path: 'fincas/nueva', component: CrearFincaComponent, canActivate: [rolGuard('productor')] },
-      { path: 'movimientos', component: ProximamenteComponent, data: { titulo: 'Movimientos' }, canActivate: [rolGuard('productor')] },
-      { path: 'documentos', component: ProximamenteComponent, data: { titulo: 'Documentos' }, canActivate: [rolGuard('productor')] },
+      { path: 'fincas/:id/editar', component: CrearFincaComponent, canActivate: [rolGuard('productor')] },
+      { path: 'movimientos', component: MovimientosComponent, canActivate: [rolGuard('productor')] },
+      { path: 'documentos', component: DocumentosComponent, canActivate: [rolGuard('productor')] },
 
       // Administrador
       { path: 'admin/productores', component: AdminSeccionComponent, data: { vista: 'productores' }, canActivate: [rolGuard('administrador')] },

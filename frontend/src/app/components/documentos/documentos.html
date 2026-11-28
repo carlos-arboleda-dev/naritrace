@@ -1,0 +1,64 @@
+<section class="nt-pagina">
+  <header>
+    <h1 class="nt-titulo">Documentos</h1>
+    <p class="nt-sub">Certificaciones y soportes de tus fincas y lotes. Los archivos son privados: solo tú y los administradores pueden descargarlos.</p>
+  </header>
+
+  @if (error()) { <div class="nt-aviso error">{{ error() }}</div> }
+  @if (mensaje()) { <div class="nt-aviso"><nt-icon name="check" [size]="15" /><span>{{ mensaje() }}</span></div> }
+
+  <article class="nt-tarjeta">
+    <h2 class="nt-h2">Subir un documento</h2>
+    <form class="formulario" [formGroup]="form" (ngSubmit)="subir(archivoInput)">
+      <div class="nt-campo ancho"><span>Asociar a</span>
+        <div class="opciones">
+          <label><input type="radio" formControlName="asociar" value="finca" /> Una finca</label>
+          <label><input type="radio" formControlName="asociar" value="lote" /> Un lote publicado</label>
+        </div>
+      </div>
+      @if (form.value.asociar === 'lote') {
+        <label class="nt-campo"><span>Lote *</span><span class="nt-caja"><select formControlName="lote">
+          <option value="">Selecciona un lote</option>
+          @for (l of lotes(); track l.id) { <option [value]="l.id">{{ l.codigo }} · {{ l.producto_nombre }}</option> }
+        </select><nt-icon name="chevron" [size]="15" /></span></label>
+      } @else {
+        <label class="nt-campo"><span>Finca *</span><span class="nt-caja"><select formControlName="finca">
+          <option value="">Selecciona una finca</option>
+          @for (f of fincas(); track f.id) { <option [value]="f.id">{{ f.nombre }} · {{ f.municipio }}</option> }
+        </select><nt-icon name="chevron" [size]="15" /></span></label>
+      }
+      <label class="nt-campo"><span>Tipo *</span><span class="nt-caja"><select formControlName="tipo">
+        @for (t of tipos; track t.v) { <option [value]="t.v">{{ t.t }}</option> }
+      </select><nt-icon name="chevron" [size]="15" /></span></label>
+      <label class="nt-campo"><span>Entidad que lo emite</span><span class="nt-caja"><input type="text" formControlName="entidad_certificadora" maxlength="150" placeholder="Ej: ICA, Control Union" /></span></label>
+      <label class="nt-campo"><span>Número</span><span class="nt-caja"><input type="text" formControlName="numero_certificado" maxlength="100" placeholder="Opcional" /></span></label>
+      <label class="nt-campo"><span>Fecha de emisión</span><span class="nt-caja"><input type="date" formControlName="fecha_emision" /></span></label>
+      <label class="nt-campo"><span>Fecha de vencimiento</span><span class="nt-caja"><input type="date" formControlName="fecha_vencimiento" /></span></label>
+      <label class="nt-campo ancho"><span>Archivo * <small class="nt-nota">PDF, JPG o PNG · máx. 10 MB</small></span>
+        <span class="nt-caja"><input #archivoInput type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" (change)="elegirArchivo($event)" /></span></label>
+      <div class="acciones"><button type="submit" class="nt-btn-oscuro" [disabled]="guardando()">{{ guardando() ? 'Subiendo…' : 'Guardar documento' }}</button></div>
+    </form>
+  </article>
+
+  <article class="nt-tarjeta">
+    <div class="nt-tabla-scroll"><table class="nt-tabla">
+      <thead><tr><th>Documento</th><th>Asociado a</th><th>Emisión</th><th>Vencimiento</th><th></th></tr></thead>
+      <tbody>
+        @for (d of filas(); track d.id) {
+          <tr><td><strong>{{ d.tipo_display }}</strong><br /><small class="nt-nota">{{ d.entidad_certificadora || 'Sin entidad' }}@if (d.numero_certificado) { · {{ d.numero_certificado }} }</small></td>
+            <td>{{ d.lote ? 'Lote ' + (d.lote_codigo || '#' + d.lote) : (d.finca_nombre || '—') }}</td>
+            <td>{{ fecha(d.fecha_emision) }}</td>
+            <td>@if (d.fecha_vencimiento) { <span class="nt-estado" [class.rojo]="vencido(d)">{{ vencido(d) ? 'Vencido · ' : '' }}{{ fecha(d.fecha_vencimiento) }}</span> } @else { — }</td>
+            <td class="der">
+              @if (d.tiene_documento) { <button type="button" class="nt-btn-borde chico" (click)="descargar(d)" [disabled]="ocupado() === d.id">Descargar</button> }
+              <button type="button" class="nt-enlace eliminar" (click)="eliminar(d)" [disabled]="ocupado() === d.id">Eliminar</button>
+            </td></tr>
+        } @empty { <tr><td colspan="5" class="nt-vacio">{{ cargando() ? 'Cargando…' : 'Aún no has subido documentos.' }}</td></tr> }
+      </tbody></table></div>
+    @if (total() > porPagina) {
+      <div class="nt-fila pie"><span class="nt-nota">Página {{ pagina() }} de {{ totalPaginas() }} · {{ total() }} documentos</span>
+        <span class="pag"><button type="button" class="nt-enlace" (click)="irA(pagina() - 1)" [disabled]="pagina() === 1">Anterior</button>
+          <button type="button" class="nt-enlace" (click)="irA(pagina() + 1)" [disabled]="pagina() === totalPaginas()">Siguiente</button></span></div>
+    }
+  </article>
+</section>

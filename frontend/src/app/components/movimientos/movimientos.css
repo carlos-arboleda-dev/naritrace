@@ -1,0 +1,11 @@
+:host { display: block; }
+.mt { margin-top: 10px; }
+.formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin-top: 14px; }
+.formulario .ancho { grid-column: 1 / -1; }
+.acciones { grid-column: 1 / -1; display: flex; justify-content: flex-end; }
+.malo .nt-caja input, .malo .nt-caja select { border-color: #c0392b; }
+.barra { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+.pie { margin-top: 14px; align-items: center; }
+.pag { display: flex; gap: 14px; }
+.pag button:disabled { opacity: .4; cursor: default; }
+@media (max-width: 760px) { .formulario, .barra { grid-template-columns: 1fr; } }

@@ -1,3 +1,5 @@
+import os
+
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -11,16 +13,18 @@ from django.db.models.functions import TruncMonth
 from django.db.models import Q, Count
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import FileResponse
 from usuarios.models import ROLES_INTERMEDIARIOS
 from . import ledger, operaciones
 from .auditoria import auditar
 from .pagination import PaginacionEstandar
-from .models import Producto, Finca, Lote, Movimiento, Certificacion, ConsultaPublica
+from .models import Producto, Finca, Lote, Movimiento, Certificacion, ConsultaPublica, SolicitudCambioFinca
 from .serializers import (
     ProductoSerializer, FincaSerializer,
     LoteListSerializer, LoteDetailSerializer,
     MovimientoSerializer, CertificacionSerializer,
-    TrazabilidadPublicaSerializer,
+    TrazabilidadPublicaSerializer, SolicitudCambioFincaSerializer,
+    CAMPOS_SOLICITABLES, CAMPOS_GEO, instantanea_geo,
 )
 
 
@@ -76,11 +80,103 @@ class FincaViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         # Solo productores (a su nombre) y administradores crean fincas
         if self.request.user.rol == 'productor':
-            serializer.save(productor=self.request.user)
+            finca = serializer.save(productor=self.request.user)
         elif self.request.user.rol == 'administrador':
-            serializer.save()
+            finca = serializer.save()
         else:
             raise PermissionDenied('Tu rol no puede registrar fincas.')
+        auditar(self.request.user, 'Registró finca', finca.nombre, finca.municipio)
+
+    # ---- Edición: el productor no modifica su finca directamente, solicita el cambio.
+    def update(self, request, *args, **kwargs):
+        if request.user.rol != 'administrador':
+            raise PermissionDenied(
+                'Los datos de la finca no se editan directamente. Envía una solicitud de cambio '
+                'para que un administrador la apruebe.')
+        respuesta = super().update(request, *args, **kwargs)
+        auditar(request.user, 'Editó finca', self.get_object().nombre, ', '.join(sorted(request.data.keys()))[:250])
+        return respuesta
+
+    def destroy(self, request, *args, **kwargs):
+        if request.user.rol != 'administrador':
+            raise PermissionDenied('Solo un administrador puede eliminar una finca.')
+        finca = self.get_object()
+        if finca.lotes.exists():
+            return Response({'error': 'La finca tiene lotes registrados y no se puede eliminar.'},
+                            status=status.HTTP_409_CONFLICT)
+        auditar(request.user, 'Eliminó finca', finca.nombre, finca.municipio)
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=True, methods=['post'], url_path='solicitar-cambio')
+    def solicitar_cambio(self, request, pk=None):
+        """El productor propone cambios; quedan pendientes hasta que un administrador los resuelva."""
+        finca = self.get_object()
+        if request.user.rol != 'productor' or finca.productor_id != request.user.id:
+            raise PermissionDenied('Solo el productor dueño de la finca puede solicitar cambios.')
+        if finca.solicitudes_cambio.filter(estado='pendiente').exists():
+            return Response({'error': 'Ya tienes una solicitud pendiente para esta finca. '
+                                      'Espera la respuesta o cancélala para enviar otra.'},
+                            status=status.HTTP_409_CONFLICT)
+        motivo = str(request.data.get('motivo', '')).strip()
+        if len(motivo) < 5:
+            raise ValidationError({'motivo': 'Cuéntale al administrador por qué necesitas el cambio.'})
+
+        propuesta = {k: request.data[k] for k in CAMPOS_SOLICITABLES if k in request.data}
+        serializer = FincaSerializer(finca, data=propuesta, partial=True, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        actual = FincaSerializer(finca).data
+        nuevo = {k: serializer.fields[k].to_representation(v) if v is not None else None
+                 for k, v in serializer.validated_data.items()}
+        cambios = {k: v for k, v in nuevo.items() if v != actual.get(k)}
+        if not cambios:
+            raise ValidationError({'detail': 'No hay diferencias con los datos actuales de la finca.'})
+        if any(k in cambios for k in CAMPOS_GEO):
+            # Punto, área y polígono viajan juntos para que se apliquen coherentes
+            cambios.update({k: nuevo.get(k, actual.get(k)) for k in CAMPOS_GEO})
+        solicitud = SolicitudCambioFinca.objects.create(
+            finca=finca, solicitante=request.user, cambios=cambios,
+            valores_anteriores={k: actual.get(k) for k in cambios}, motivo=motivo[:2000])
+        auditar(request.user, 'Solicitó cambio de finca', finca.nombre,
+                ', '.join(cambios.keys()))
+        return Response(SolicitudCambioFincaSerializer(solicitud).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['get'], url_path='solicitudes')
+    def solicitudes(self, request, pk=None):
+        finca = self.get_object()
+        return Response(SolicitudCambioFincaSerializer(finca.solicitudes_cambio.all()[:50], many=True).data)
+
+
+class SolicitudCambioFincaViewSet(viewsets.ReadOnlyModelViewSet):
+    """Solicitudes de cambio de finca. El productor ve y cancela las suyas; el admin las ve todas
+    (y las resuelve en /api/admin/solicitudes-finca/<id>/resolver/)."""
+    serializer_class = SolicitudCambioFincaSerializer
+    permission_classes = [IsAuthenticated]
+    pagination_class = PaginacionEstandar
+
+    def get_queryset(self):
+        qs = SolicitudCambioFinca.objects.select_related('finca', 'solicitante', 'revisada_por')
+        user = self.request.user
+        if user.rol == 'productor':
+            qs = qs.filter(finca__productor=user)
+        elif user.rol != 'administrador':
+            return qs.none()
+        estado = self.request.query_params.get('estado')
+        if estado:
+            qs = qs.filter(estado=estado)
+        return qs
+
+    @action(detail=True, methods=['post'], url_path='cancelar')
+    def cancelar(self, request, pk=None):
+        s = self.get_object()
+        if request.user.rol != 'productor' or s.finca.productor_id != request.user.id:
+            raise PermissionDenied('Solo el productor que la envió puede cancelarla.')
+        if s.estado != 'pendiente':
+            return Response({'error': 'Esta solicitud ya fue resuelta.'}, status=status.HTTP_409_CONFLICT)
+        s.estado = 'cancelada'
+        s.fecha_resolucion = timezone.now()
+        s.save(update_fields=['estado', 'fecha_resolucion'])
+        auditar(request.user, 'Canceló cambio de finca', s.finca.nombre)
+        return Response(self.get_serializer(s).data)
 
 
 # ============================================
@@ -178,6 +274,7 @@ class LoteViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             lote.estado = 'publicado'
             lote.fecha_publicacion = timezone.now()
+            lote.origen_geo = instantanea_geo(lote.finca)   # el polígono que se ve al registrar
             lote.codigo = None      # se vuelve a generar en save() con el formato vigente
             lote.qr_codigo = ''
             lote.custodio = lote.productor
@@ -224,9 +321,10 @@ class MovimientoViewSet(viewsets.ModelViewSet):
     Movimientos de un lote. Son inmutables: solo se pueden crear y consultar.
     Distribuidores, acopiadores y transportadores operan con /api/operaciones/.
     """
-    queryset = Movimiento.objects.all()
+    queryset = Movimiento.objects.select_related('lote', 'lote__producto', 'actor')
     serializer_class = MovimientoSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = PaginacionEstandar
     http_method_names = ['get', 'post', 'head', 'options']
 
     def get_queryset(self):
@@ -241,6 +339,13 @@ class MovimientoViewSet(viewsets.ModelViewSet):
         lote_id = self.request.query_params.get('lote')
         if lote_id:
             queryset = queryset.filter(lote_id=lote_id)
+        tipo = self.request.query_params.get('tipo')
+        if tipo:
+            queryset = queryset.filter(tipo=tipo)
+        search = self.request.query_params.get('search')
+        if search:
+            queryset = queryset.filter(Q(lote__codigo__icontains=search) | Q(descripcion__icontains=search)
+                                       | Q(lote__producto__nombre__icontains=search))
         return queryset
 
     def create(self, request, *args, **kwargs):
@@ -264,21 +369,69 @@ class MovimientoViewSet(viewsets.ModelViewSet):
 # ============================================
 class CertificacionViewSet(viewsets.ModelViewSet):
     """
-    Certificaciones de fincas y lotes.
+    Documentos y certificaciones de fincas y lotes.
+    - Productor: ve, sube, edita y elimina solo los de sus fincas y lotes.
+    - Administrador: todos.
+    - Distribuidor / acopiador / transportador: solo lectura de los lotes que maneja.
+    El archivo se descarga con sesión en /certificaciones/<id>/descargar/.
     """
-    queryset = Certificacion.objects.all()
+    queryset = Certificacion.objects.select_related('finca', 'lote')
     serializer_class = CertificacionSerializer
     permission_classes = [IsAuthenticated]
+    pagination_class = PaginacionEstandar
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        user = self.request.user
+        if user.rol == 'productor':
+            queryset = queryset.filter(Q(finca__productor=user) | Q(lote__productor=user))
+        elif user.rol in ROLES_INTERMEDIARIOS:
+            lotes = Lote.objects.exclude(estado='borrador').filter(
+                Q(custodio=user) | Q(movimientos__actor=user)).values('id')
+            queryset = queryset.filter(lote__in=lotes)
+        elif user.rol != 'administrador':
+            queryset = queryset.none()
         finca_id = self.request.query_params.get('finca')
         if finca_id:
             queryset = queryset.filter(finca_id=finca_id)
         lote_id = self.request.query_params.get('lote')
         if lote_id:
             queryset = queryset.filter(lote_id=lote_id)
-        return queryset
+        return queryset.distinct().order_by('-id')
+
+    def _puede_escribir(self):
+        if self.request.user.rol not in ('productor', 'administrador'):
+            raise PermissionDenied('Tu rol solo puede consultar documentos.')
+
+    def perform_create(self, serializer):
+        self._puede_escribir()
+        cert = serializer.save()
+        auditar(self.request.user, 'Subió documento', cert.get_tipo_display(),
+                cert.lote.codigo if cert.lote_id and cert.lote.codigo else (cert.finca.nombre if cert.finca_id else ''))
+
+    def perform_update(self, serializer):
+        self._puede_escribir()
+        cert = serializer.save()
+        auditar(self.request.user, 'Editó documento', cert.get_tipo_display(), cert.numero_certificado)
+
+    def perform_destroy(self, instance):
+        self._puede_escribir()
+        auditar(self.request.user, 'Eliminó documento', instance.get_tipo_display(), instance.numero_certificado)
+        if instance.documento:
+            instance.documento.delete(save=False)
+        instance.delete()
+
+    @action(detail=True, methods=['get'], url_path='descargar')
+    def descargar(self, request, pk=None):
+        cert = self.get_object()           # respeta el filtro por rol de get_queryset
+        if not cert.documento:
+            return Response({'error': 'Este registro no tiene archivo adjunto.'}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            archivo = cert.documento.open('rb')
+        except FileNotFoundError:
+            return Response({'error': 'El archivo ya no está disponible.'}, status=status.HTTP_404_NOT_FOUND)
+        nombre = f"{cert.get_tipo_display()}-{cert.numero_certificado or cert.id}{os.path.splitext(cert.documento.name)[1]}"
+        return FileResponse(archivo, as_attachment=True, filename=nombre)
 
 
 # ============================================

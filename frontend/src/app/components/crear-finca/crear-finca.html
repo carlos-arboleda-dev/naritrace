@@ -1,12 +1,21 @@
 <div class="p-4">
   <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>Registrar Nueva Finca</h2>
+    <h2>{{ esSolicitud ? 'Solicitar cambio de la finca' : 'Registrar Nueva Finca' }}</h2>
     <a routerLink="/dashboard/fincas" class="btn btn-outline-secondary">Volver</a>
   </div>
 
+  @if (esSolicitud) {
+    <div class="alert alert-success bg-success bg-opacity-10 border-0 small text-success" style="max-width: 800px;">
+      Para proteger la trazabilidad, los datos de la finca no se cambian directamente. Tu solicitud queda
+      <strong>pendiente</strong> hasta que un administrador la apruebe; mientras tanto la finca conserva sus datos actuales.
+      Los lotes ya publicados conservan la ubicación con la que se registraron.
+    </div>
+  }
+
   <div class="card shadow-sm p-4 border-0" style="max-width: 800px;">
+    @if (cargando) { <p class="text-muted">Cargando finca...</p> }
     <form [formGroup]="form" (ngSubmit)="onSubmit()">
-      
+
       <div class="row mb-3">
         <div class="col-md-8">
           <label class="form-label fw-bold text-muted small">Nombre de la Finca *</label>
@@ -14,7 +23,8 @@
         </div>
         <div class="col-md-4">
           <label class="form-label fw-bold text-muted small">Área (Hectáreas) *</label>
-          <input type="number" formControlName="area_hectareas" class="form-control" placeholder="Ej: 2.5">
+          <input type="number" step="any" formControlName="area_hectareas" class="form-control" placeholder="Ej: 2.5">
+          @if (medido) { <small class="text-muted">Calculada con el polígono.</small> }
         </div>
       </div>
 
@@ -39,31 +49,111 @@
         <input type="text" formControlName="vereda" class="form-control" placeholder="Ej: La Esperanza">
       </div>
 
-      <!-- Geolocalización (Opcional por ahora, pero deja el campo listo) -->
+      <!-- Geolocalización -->
       <h6 class="fw-bold text-success mb-3 mt-4">Geolocalización (Opcional)</h6>
-      <div class="row mb-4 bg-light p-3 rounded-3">
+      <div class="row mb-3 bg-light p-3 rounded-3">
         <div class="col-md-6">
           <label class="form-label fw-bold text-muted small">Latitud</label>
-          <input type="number" step="any" min="-90" max="90" inputmode="decimal" formControlName="latitud" class="form-control" placeholder="Ej: 1.383300000000">
+          <input type="text" inputmode="decimal" autocomplete="off" formControlName="latitud" class="form-control"
+                 [class.is-invalid]="form.get('latitud')?.invalid && form.get('latitud')?.touched" placeholder="Ej: 1.383300000000">
         </div>
         <div class="col-md-6">
           <label class="form-label fw-bold text-muted small">Longitud</label>
-          <input type="number" step="any" min="-180" max="180" inputmode="decimal" formControlName="longitud" class="form-control" placeholder="Ej: -77.150000000000">
+          <input type="text" inputmode="decimal" autocomplete="off" formControlName="longitud" class="form-control"
+                 [class.is-invalid]="form.get('longitud')?.invalid && form.get('longitud')?.touched" placeholder="Ej: -77.150000000000">
         </div>
-        <small class="text-muted mt-2">Puedes pegar coordenadas decimales con más precisión; por ejemplo, 1.213600000000.</small>
+        <small class="text-muted mt-2">Puedes pegar coordenadas decimales con toda su precisión (se guardan sin recortar); por ejemplo, 1.213612345678901.
+          @if (medido) { Si las dejas vacías se usa el centro del polígono. }</small>
       </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-bold text-muted small d-block">Forma de la finca</label>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" formControlName="modo_poligono" value="aproximado" id="modoAprox">
+          <label class="form-check-label small" for="modoAprox">Aproximada (punto + hectáreas)</label>
+        </div>
+        <div class="form-check form-check-inline">
+          <input class="form-check-input" type="radio" formControlName="modo_poligono" value="medido" id="modoMedido">
+          <label class="form-check-label small" for="modoMedido">Linderos reales (vértices del polígono)</label>
+        </div>
+      </div>
+
+      @if (medido) {
+        <div class="mb-3">
+          <label class="form-label fw-bold text-muted small">Vértices del polígono *</label>
+          <textarea formControlName="vertices" class="form-control font-monospace small" rows="6"
+                    placeholder="Un vértice por línea: latitud, longitud&#10;1.381234567890123, -77.156123456789012&#10;1.381234567890123, -77.155223456789012&#10;1.382134567890123, -77.155223456789012&#10;1.382134567890123, -77.156123456789012"></textarea>
+          <div class="d-flex flex-wrap gap-2 align-items-center mt-2">
+            <label class="btn btn-sm btn-outline-success mb-0">
+              Cargar archivo GeoJSON <input type="file" accept=".geojson,.json,.txt,application/geo+json,application/json" hidden (change)="leerArchivo($event)">
+            </label>
+            <small class="text-muted">También puedes pegar un GeoJSON (Polygon). No hace falta repetir el primer vértice al final.</small>
+          </div>
+          @if (lectura.error) { <div class="text-danger small mt-2">{{ lectura.error }}</div> }
+          @if (lectura.poligono) {
+            <div class="text-success small mt-2">
+              {{ lectura.poligono.coordinates[0].length - 1 }} vértices · {{ areaCalculada?.toFixed(2) }} ha
+              @if (lectura.invertido) { · Detectamos que venían como "longitud, latitud" y los ordenamos. }
+            </div>
+          }
+        </div>
+      }
 
       <app-finca-mapa
         [latitud]="form.value.latitud"
         [longitud]="form.value.longitud"
-        [area]="form.value.area_hectareas">
+        [area]="form.getRawValue().area_hectareas"
+        [poligono]="poligonoVista"
+        [origen]="medido ? 'medido' : 'aproximado'">
       </app-finca-mapa>
 
-      <div *ngIf="error" class="alert alert-danger small">{{ error }}</div>
+      @if (esSolicitud) {
+        <div class="mb-3">
+          <label class="form-label fw-bold text-muted small">Motivo del cambio *</label>
+          <textarea formControlName="motivo" class="form-control" rows="2"
+                    [class.is-invalid]="form.get('motivo')?.invalid && form.get('motivo')?.touched"
+                    placeholder="Ej: Medí los linderos con GPS / Compré el predio vecino / Corregir el nombre"></textarea>
+        </div>
+      }
 
-      <button type="submit" class="btn btn-success px-4" [disabled]="enviando">
-        {{ enviando ? 'Guardando...' : 'Guardar Finca' }}
+      <div *ngIf="error" class="alert alert-danger small">{{ error }}</div>
+      <div *ngIf="exito" class="alert alert-success small">{{ exito }}</div>
+
+      @if (esSolicitud && pendiente) {
+        <div class="alert alert-warning small">Ya hay una solicitud pendiente para esta finca. Espera la respuesta o cancélala para enviar otra.</div>
+      }
+
+      <button type="submit" class="btn btn-success px-4" [disabled]="enviando || (esSolicitud && !!pendiente)">
+        @if (esSolicitud) { {{ enviando ? 'Enviando...' : 'Enviar solicitud de cambio' }} }
+        @else { {{ enviando ? 'Guardando...' : 'Guardar Finca' }} }
       </button>
     </form>
   </div>
+
+  @if (esSolicitud && solicitudes.length) {
+    <div class="card shadow-sm p-4 border-0 mt-4" style="max-width: 800px;">
+      <h6 class="fw-bold mb-3">Historial de solicitudes</h6>
+      @for (s of solicitudes; track s.id) {
+        <div class="border-bottom pb-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="badge"
+                  [class.bg-warning]="s.estado === 'pendiente'" [class.text-dark]="s.estado === 'pendiente'"
+                  [class.bg-success]="s.estado === 'aprobada'" [class.bg-danger]="s.estado === 'rechazada'"
+                  [class.bg-secondary]="s.estado === 'cancelada'">{{ s.estado_display }}</span>
+            <small class="text-muted">{{ s.fecha_solicitud | date:'dd/MM/yyyy HH:mm' }}</small>
+          </div>
+          <p class="small mb-1 mt-2"><strong>Motivo:</strong> {{ s.motivo }}</p>
+          <ul class="small mb-1">
+            @for (c of s.campos; track c.campo) {
+              <li>{{ c.etiqueta }}: @if (c.campo === 'poligono_geojson') { <strong>linderos modificados</strong> ({{ valor(c.campo, c.antes) }} → {{ valor(c.campo, c.despues) }}) } @else { {{ valor(c.campo, c.antes) }} → <strong>{{ valor(c.campo, c.despues) }}</strong> }</li>
+            }
+          </ul>
+          @if (s.nota_admin) { <p class="small mb-1"><strong>Respuesta del administrador:</strong> {{ s.nota_admin }}</p> }
+          @if (s.estado === 'pendiente') {
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelarSolicitud(s)">Cancelar solicitud</button>
+          }
+        </div>
+      }
+    </div>
+  }
 </div>

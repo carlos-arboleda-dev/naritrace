@@ -57,9 +57,9 @@
           <div class="col-md-6">
             <label class="form-label fw-bold text-muted small">Municipio *</label>
             <select class="form-select" formControlName="municipio">
-              <option value="Buesaco, Nariño">Buesaco, Nariño</option>
-              <option value="Pasto, Nariño">Pasto, Nariño</option>
-              <option value="Tumaco, Nariño">Tumaco, Nariño</option>
+              @for (m of municipios; track m) {
+                <option [value]="m + ', Nariño'">{{ m }}, Nariño</option>
+              }
             </select>
           </div>
         </div>

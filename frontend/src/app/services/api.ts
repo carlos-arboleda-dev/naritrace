@@ -64,6 +64,61 @@ export interface Finca {
   latitud?: string | null;
   longitud?: string | null;
   area_hectareas?: string | null;
+  poligono_geojson?: any;
+  poligono_origen?: '' | 'aproximado' | 'medido';
+  solicitud_pendiente?: { id: number; fecha: string } | null;
+  total_lotes?: number;
+}
+
+export interface CampoCambio { campo: string; etiqueta: string; antes: any; despues: any; }
+
+export interface SolicitudCambioFinca {
+  id: number;
+  finca: number;
+  finca_nombre: string;
+  finca_municipio: string;
+  solicitante_nombre: string;
+  cambios: Record<string, any>;
+  valores_anteriores: Record<string, any>;
+  campos: CampoCambio[];
+  motivo: string;
+  estado: 'pendiente' | 'aprobada' | 'rechazada' | 'cancelada';
+  estado_display: string;
+  nota_admin: string;
+  revisada_por_nombre: string;
+  fecha_solicitud: string;
+  fecha_resolucion: string | null;
+}
+
+export interface Movimiento {
+  id: number;
+  lote: number;
+  lote_codigo: string | null;
+  producto_nombre: string;
+  tipo: string;
+  tipo_display: string;
+  actor_nombre: string;
+  origen: string;
+  destino: string;
+  descripcion: string;
+  hash_blockchain: string;
+  fecha: string;
+}
+
+export interface Documento {
+  id: number;
+  finca: number | null;
+  finca_nombre: string;
+  lote: number | null;
+  lote_codigo: string;
+  tipo: string;
+  tipo_display: string;
+  entidad_certificadora: string;
+  numero_certificado: string;
+  fecha_emision: string | null;
+  fecha_vencimiento: string | null;
+  tiene_documento: boolean;
+  activa: boolean;
 }
 
 @Injectable({
@@ -150,6 +205,47 @@ export class ApiService {
     return this.http.post<any>(`${this.API_URL}/fincas/`, finca, { headers: this.getHeaders() });
   }
 
+  getFinca(id: number): Observable<Finca> {
+    return this.http.get<Finca>(`${this.API_URL}/fincas/${id}/`, { headers: this.getHeaders() });
+  }
+
+  /** El productor no edita la finca directamente: envía una solicitud que aprueba un administrador. */
+  solicitarCambioFinca(id: number, cambios: any): Observable<SolicitudCambioFinca> {
+    return this.http.post<SolicitudCambioFinca>(`${this.API_URL}/fincas/${id}/solicitar-cambio/`, cambios, { headers: this.getHeaders() });
+  }
+
+  getSolicitudesFinca(id: number): Observable<SolicitudCambioFinca[]> {
+    return this.http.get<SolicitudCambioFinca[]>(`${this.API_URL}/fincas/${id}/solicitudes/`, { headers: this.getHeaders() });
+  }
+
+  cancelarSolicitudFinca(id: number): Observable<SolicitudCambioFinca> {
+    return this.http.post<SolicitudCambioFinca>(`${this.API_URL}/solicitudes-finca/${id}/cancelar/`, {}, { headers: this.getHeaders() });
+  }
+
+  // ==================== DOCUMENTOS (certificaciones) ====================
+  private headersArchivo(): HttpHeaders {
+    const token = localStorage.getItem('token');
+    return new HttpHeaders({ 'Authorization': token ? `Token ${token}` : '' });   // sin Content-Type: lo pone el navegador
+  }
+
+  getDocumentos(filtros: { page?: number; page_size?: number; finca?: number | string; lote?: number | string } = {}): Observable<Pagina<Documento>> {
+    let params = new HttpParams();
+    for (const [k, v] of Object.entries(filtros)) if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+    return this.http.get<Pagina<Documento>>(`${this.API_URL}/certificaciones/`, { headers: this.getHeaders(), params });
+  }
+
+  subirDocumento(datos: FormData): Observable<Documento> {
+    return this.http.post<Documento>(`${this.API_URL}/certificaciones/`, datos, { headers: this.headersArchivo() });
+  }
+
+  eliminarDocumento(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.API_URL}/certificaciones/${id}/`, { headers: this.getHeaders() });
+  }
+
+  descargarDocumento(id: number) {
+    return this.http.get(`${this.API_URL}/certificaciones/${id}/descargar/`, { headers: this.headersArchivo(), responseType: 'blob', observe: 'response' });
+  }
+
   // ==================== TRAZABILIDAD PÚBLICA ====================
   getTrazabilidadPublica(codigo: string): Observable<any> {
     // Este no lleva headers porque es público
@@ -168,6 +264,13 @@ export class ApiService {
 
   getMovimientos(loteId: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.API_URL}/movimientos/?lote=${loteId}`, { headers: this.getHeaders() });
+  }
+
+  /** Movimientos de los lotes del productor (paginados y filtrables). */
+  getMovimientosPagina(filtros: { page?: number; page_size?: number; tipo?: string; lote?: number | string; search?: string } = {}): Observable<Pagina<Movimiento>> {
+    let params = new HttpParams();
+    for (const [k, v] of Object.entries(filtros)) if (v !== undefined && v !== null && v !== '') params = params.set(k, String(v));
+    return this.http.get<Pagina<Movimiento>>(`${this.API_URL}/movimientos/`, { headers: this.getHeaders(), params });
   }
 
     // ==================== ESTADÍSTICAS (Admin) ====================

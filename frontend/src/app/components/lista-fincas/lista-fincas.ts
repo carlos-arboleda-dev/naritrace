@@ -25,8 +25,15 @@ import { FincaMapaComponent } from '../finca-mapa/finca-mapa';
             <div class="card-body">
               <h5 class="card-title text-success fw-bold">{{ finca.nombre }}</h5>
               <p class="card-text mb-1"><strong>{{ finca.municipio }}</strong></p>
-              <p class="card-text text-muted small">{{ finca.departamento }}</p>
-              <app-finca-mapa [latitud]="finca.latitud" [longitud]="finca.longitud" [area]="finca.area_hectareas"></app-finca-mapa>
+              <p class="card-text text-muted small">{{ finca.departamento }}<span *ngIf="finca.area_hectareas"> · {{ finca.area_hectareas }} ha</span></p>
+              <app-finca-mapa [latitud]="finca.latitud" [longitud]="finca.longitud" [area]="finca.area_hectareas"
+                              [poligono]="finca.poligono_geojson" [origen]="finca.poligono_origen" [alto]="220"></app-finca-mapa>
+              <div class="d-flex justify-content-between align-items-center">
+                <span *ngIf="finca.solicitud_pendiente" class="badge bg-warning text-dark">Cambio pendiente de aprobación</span>
+                <a [routerLink]="['/dashboard/fincas', finca.id, 'editar']" class="btn btn-sm btn-outline-success ms-auto">
+                  {{ finca.solicitud_pendiente ? 'Ver solicitud' : 'Solicitar cambio' }}
+                </a>
+              </div>
             </div>
           </div>
         </div>

@@ -1,20 +1,30 @@
 <div class="finca-mapa">
   @if (mapa; as m) {
-    <div class="mapa-ventana" role="img" aria-label="Mapa de ubicación de la finca y área aproximada">
+    <div class="mapa-ventana" [style.height.px]="alto" role="img" aria-label="Mapa de la finca con su polígono">
       @for (tile of m.tiles; track tile.key) {
         <img class="mapa-tile" [src]="tile.url" [style.left.px]="tile.left" [style.top.px]="tile.top" alt="" loading="lazy" />
       }
-      <svg class="mapa-capa" [attr.viewBox]="'0 0 ' + m.width + ' ' + m.height" preserveAspectRatio="none">
-        @if (m.polygonPoints) {
-          <polygon [attr.points]="m.polygonPoints" class="area-poligono" />
+      <svg class="mapa-capa" [attr.width]="m.width" [attr.height]="m.height" [attr.viewBox]="'0 0 ' + m.width + ' ' + m.height">
+        @if (m.ruta) {
+          <path [attr.d]="m.ruta" class="area-poligono" fill-rule="evenodd" />
         }
-        <circle [attr.cx]="m.centro.x" [attr.cy]="m.centro.y" r="7" class="punto-finca" />
+        @if (m.punto; as p) {
+          <circle [attr.cx]="p.x" [attr.cy]="p.y" r="7" class="punto-finca" />
+        }
       </svg>
-      <span class="mapa-coordenadas">{{ latitud }}, {{ longitud }}</span>
+      @if (textoCoordenadas) { <span class="mapa-coordenadas">{{ textoCoordenadas }}</span> }
       <span class="mapa-atribucion">© OpenStreetMap contributors</span>
     </div>
-    <p class="mapa-nota">El área sombreada es una aproximación calculada con el punto central y las hectáreas declaradas. Para mostrar los linderos reales se necesitan las coordenadas de los vértices.</p>
+    @if (mostrarNota) {
+      <p class="mapa-nota">
+        @switch (tipo) {
+          @case ('medido') { Polígono con los linderos registrados ({{ vertices }} vértices). }
+          @case ('guardado') { Polígono registrado de la finca ({{ vertices }} vértices). }
+          @default { El área sombreada es una aproximación calculada con el punto central y las hectáreas declaradas. Para mostrar los linderos reales se necesitan las coordenadas de los vértices. }
+        }
+      </p>
+    }
   } @else {
-    <div class="mapa-vacio">Ingresa una latitud y longitud válidas para ver la ubicación en el mapa.</div>
+    <div class="mapa-vacio">Ingresa una latitud y longitud válidas, o los vértices del polígono, para ver la ubicación en el mapa.</div>
   }
 </div>

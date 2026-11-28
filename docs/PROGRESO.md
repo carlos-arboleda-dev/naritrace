@@ -58,12 +58,11 @@ frontend/src/
 
 | Rol (BD) | Panel | Puede |
 |---|---|---|
-| `productor` | Resumen, Mis lotes, Mi finca, Movimientos*, Documentos* | Registrar lotes (4 pasos), publicar, añadir eventos propios |
+| `productor` | Resumen, Mis lotes, Mi finca, Movimientos, Documentos | Registrar lotes (4 pasos), publicar, añadir eventos propios, subir documentos, solicitar cambios de su finca |
 | `administrador` | Resumen regional, Productores, Lotes, Municipios, Auditoría, Solicitudes | Ver todo el territorio, aprobar roles, verificar productores, verificar la cadena, exportar |
 | `distribuidor` · `acopiador` · `transportador` | Centro de operaciones, Inventario, Historial | Buscar un lote por código, **recibir**, **despachar**, **entregar** |
 | `cliente` | "Tu solicitud está en revisión" | Consultar la trazabilidad pública (QR) |
 
-\* pantallas provisionales ("Próximamente").
 
 **Registro:** todo usuario nuevo entra como `cliente` y, si pidió otro rol, se crea una **solicitud** que un administrador aprueba o rechaza. Nadie puede registrarse como administrador.
 
@@ -205,7 +204,22 @@ frontend/src/app/components/{dashboard (.ts .html .css), icon/icon.ts, trazabili
 ## 12. Decisiones y detalles a tener en cuenta
 - "Disponible" en pantalla = `publicado` en la BD; "En custodia" (distribuidor) también es `publicado`.
 - El código `NT-AAMMDD-NNN` se genera **al publicar**; los borradores no tienen código.
-- El texto "Datos de demostración" y los avisos de pie son fijos del diseño: quítalos al pasar a datos reales.
 - El ledger sella con la hora del servidor; los datos de `cargar_demo` tienen fechas de negocio pasadas pero bloques creados "hoy".
 - Django admin: `Movimiento`, bloques y auditoría son de solo lectura por diseño; editar un lote publicado desde el admin lanzará un error.
 - El build de producción (`ng build`) descarga la fuente de Google; necesita internet.
+
+---
+
+## 13. Ajustes de la entrega del 28 nov 2026
+
+- **Coordenadas sin el límite de 12 decimales:** `Finca.latitud/longitud` pasan a 15 decimales y la API acepta cualquier cantidad de decimales (texto o número, punto o coma); solo por encima de 15 decimales (< 1 nm) se ajusta en lugar de rechazar. El formulario envía las coordenadas como texto para no perder dígitos en el navegador.
+  *SQLite guarda los decimales como número de coma flotante (~15 cifras significativas); en PostgreSQL se conservan exactos.*
+- **Polígono real:** la finca puede registrarse con sus **vértices** (una línea "latitud, longitud" por vértice o un GeoJSON). `poligono_origen` distingue `medido` (vértices) de `aproximado` (octágono a partir del punto y las hectáreas). Con vértices, el **área se calcula del polígono** en el servidor (`trazabilidad/geo.py`), y el punto, si falta, es el centro del polígono.
+- **Mismo polígono en registro y consulta:** el mapa (`finca-mapa`) dibuja el polígono guardado y se ajusta al tamaño de la tarjeta. Al **publicar**, el lote guarda una copia de la ubicación de la finca (`Lote.origen_geo`); la ficha del lote muestra esa copia aunque la finca cambie después. La migración 0008 llena `origen_geo` en los lotes ya publicados con la ubicación actual de su finca.
+- **Cambios de finca con aprobación:** el productor ya no puede editar ni eliminar su finca por la API; envía una **solicitud de cambio** (`POST /api/fincas/<id>/solicitar-cambio/` con `motivo`). El administrador la aprueba o rechaza en *Solicitudes → Cambios de finca* (con mapas antes/después). Al aprobar se aplican las mismas validaciones del registro; si la finca cambió después de la solicitud, no se aplica. Todo queda en la auditoría.
+- **Movimientos y Documentos del productor:** pantallas nuevas. Documentos usa el modelo `Certificacion` (PDF/JPG/PNG, máx. 10 MB); los archivos se descargan con sesión en `/api/certificaciones/<id>/descargar/` y ya no se expone su ruta. Cada productor solo ve los suyos; distribuidores solo consultan los de los lotes que manejan.
+- **Registro:** el selector de municipio tiene los 64 municipios de Nariño (`frontend/src/app/data/municipios-narino.ts`, compartido con el registro de fincas).
+- Se retiraron los textos "Datos de demostración".
+
+Aplicar: `python manage.py migrate` (0008) y `python manage.py test trazabilidad`.
+

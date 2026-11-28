@@ -72,16 +72,17 @@ class Finca(models.Model):
         )
 
         # Geolocalización
+        # 15 decimales ≈ 0,1 nanómetros: más que suficiente para no perder precisión GPS
         latitud = models.DecimalField(
-            max_digits=18,
-            decimal_places=12,
+            max_digits=20,
+            decimal_places=15,
             null=True,
             blank=True,
             verbose_name="Latitud",
         )
         longitud = models.DecimalField(
-            max_digits=18,
-            decimal_places=12,
+            max_digits=20,
+            decimal_places=15,
             null=True,
             blank=True,
             verbose_name="Longitud",
@@ -98,6 +99,19 @@ class Finca(models.Model):
             null=True,
             blank=True,
             verbose_name="Polígono (GeoJSON)",
+        )
+
+        class OrigenPoligono(models.TextChoices):
+            APROXIMADO = 'aproximado', 'Aproximado (punto + hectáreas)'
+            MEDIDO = 'medido', 'Linderos medidos (vértices)'
+
+        poligono_origen = models.CharField(
+            max_length=12,
+            choices=OrigenPoligono.choices,
+            blank=True,
+            default='',
+            verbose_name="Origen del polígono",
+            help_text="Vacío en fincas registradas antes de este campo.",
         )
 
         activa = models.BooleanField(default=True, verbose_name="Activa")
@@ -201,6 +215,16 @@ class Lote(models.Model):
             on_delete=models.SET_NULL,
             related_name='lotes_en_custodia',
             verbose_name="Custodio actual",
+        )
+
+        # Ubicación de la finca tal como estaba al publicar el lote (punto, área y polígono).
+        # Así la consulta del lote muestra siempre el mismo polígono del registro,
+        # aunque la finca se actualice después mediante una solicitud aprobada.
+        origen_geo = models.JSONField(
+            null=True,
+            blank=True,
+            editable=False,
+            verbose_name="Ubicación de origen al publicar",
         )
 
         # Fechas
@@ -370,6 +394,13 @@ class Movimiento(models.Model):
             ordering = ['-fecha']
 
 
+def ruta_documento(instancia, nombre):
+    """Nombre de archivo impredecible: los documentos son privados y se descargan con sesión."""
+    import os
+    extension = os.path.splitext(nombre)[1].lower()[:10]
+    return f"certificaciones/{uuid.uuid4().hex}{extension}"
+
+
 class Certificacion(models.Model):
         """
         Certificaciones asociadas a una finca o a un lote.
@@ -418,7 +449,7 @@ class Certificacion(models.Model):
         fecha_emision = models.DateField(null=True, blank=True, verbose_name="Fecha de emisión")
         fecha_vencimiento = models.DateField(null=True, blank=True, verbose_name="Fecha de vencimiento")
         documento = models.FileField(
-            upload_to='certificaciones/',
+            upload_to=ruta_documento,
             null=True,
             blank=True,
             verbose_name="Documento",
@@ -537,3 +568,40 @@ class EventoAuditoria(models.Model):
         verbose_name = "Evento de auditoría"
         verbose_name_plural = "Auditoría"
         ordering = ['-fecha']
+
+
+class SolicitudCambioFinca(models.Model):
+    """
+    El productor no edita su finca directamente: pide el cambio y un administrador lo aprueba
+    o lo rechaza. Se guardan los valores anteriores y los propuestos, así queda el historial.
+    """
+
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente'
+        APROBADA = 'aprobada', 'Aprobada'
+        RECHAZADA = 'rechazada', 'Rechazada'
+        CANCELADA = 'cancelada', 'Cancelada'
+
+    finca = models.ForeignKey(Finca, on_delete=models.CASCADE, related_name='solicitudes_cambio')
+    solicitante = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name='solicitudes_cambio_finca'
+    )
+    cambios = models.JSONField(verbose_name="Valores propuestos")
+    valores_anteriores = models.JSONField(verbose_name="Valores al momento de la solicitud")
+    motivo = models.TextField(verbose_name="Motivo del cambio")
+    estado = models.CharField(max_length=10, choices=Estado.choices, default=Estado.PENDIENTE, db_index=True)
+    nota_admin = models.CharField(max_length=300, blank=True, verbose_name="Nota del administrador")
+    revisada_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='cambios_finca_revisados'
+    )
+    fecha_solicitud = models.DateTimeField(auto_now_add=True)
+    fecha_resolucion = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"Cambio de {self.finca} ({self.estado})"
+
+    class Meta:
+        verbose_name = "Solicitud de cambio de finca"
+        verbose_name_plural = "Solicitudes de cambio de finca"
+        ordering = ['-fecha_solicitud']
